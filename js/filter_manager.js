@@ -635,6 +635,7 @@ class Filter_Manager {
         // keep track of the subset for sorting
         this.subset_data = subset;
         this.show_sorted_results(subset);
+        this.update_facet_filters(subset);
 
         section_manager.slide_position("results");
 
@@ -1178,103 +1179,109 @@ list_results(section_id = null) {
     }
 
     //--
-     show_results(sorted_data){
+    show_results(sorted_data){
          
          // hide all the items
          var $this = this;
-          var item_ids =[];
-          var parent_ids =[];//empty list to store the parents to prevent repeat display
+         var item_ids = [];
+         var parent_ids = []; // empty list to store the parents to prevent repeat display
+         var recordCounter = 1; // <-- Running index aligned with actual record count
+
          // the sorted data could be a mix of items from multiple sections
-         var html= '<ul class="list-group"' +'">'
+         var html = '<ul class="list-group">';
+
          // if parents has only one child, just show the child (it should have all the parent metadata)
-         for (var i=0;i<sorted_data.length;i++){
-            var item = sorted_data[i]
+         for (var i = 0; i < sorted_data.length; i++){
+            var item = sorted_data[i];
             var section = section_manager.get_section_details(item.section_id);
 
-            item.child_ids=[]; //keep track of the filtered child ids
-            item_ids.push(item._id)
-            var items_showing = section.items_showing
+            item.child_ids = []; // keep track of the filtered child ids
+            item_ids.push(item._id);
+            var items_showing = section.items_showing;
 
-            var section_id = item.section_id
-            var but_id="item_"+section_id+'_'+item._id+"_toggle"
-            var no_show=false;// used to prevent repeat parents from displaying
+            var section_id = item.section_id;
+            var but_id = "item_" + section_id + '_' + item._id + "_toggle";
+            var no_show = false; // used to prevent repeat parents from displaying
+
             // if the item has a parent = swap it for the parent
+            if (typeof(item.parent_id) != "undefined" && item.parent_id != ""){
 
-             if(typeof(item.parent_id) !="undefined" && item.parent_id!=""){
-
-               //check that the parent id is not in the list of parent_ids
-               if(!parent_ids.includes(item.parent_id)){
+               // check that the parent id is not in the list of parent_ids
+               if (!parent_ids.includes(item.parent_id)){
                     // store the parent id to prevent future parents from being displayed
-                    parent_ids.push(item.parent_id)
-                }else{
-                    no_show = true
+                    parent_ids.push(item.parent_id);
+                } else {
+                    no_show = true;
                 }
-                let parent=section.parents[item.parent_id]
+                let parent = section.parents[item.parent_id];
                 // store filtered children in the parent
-                if(typeof(parent["children"]) !="undefined" && parent["children"]!=""){
-                     parent.child_ids = this.get_child_ids(sorted_data,parent["children"].split(","));
+                if (typeof(parent["children"]) != "undefined" && parent["children"] != ""){
+                     parent.child_ids = this.get_child_ids(sorted_data, parent["children"].split(","));
                  }
-                // update the item to be the parent -only if there are more than 1 children
-                if(parent.child_ids.length>1){
-                    item=parent
-                }else if (parent["children"].split(",").length==1){
-                    //preserve the parent title if there is only one child period
-                    item[section.title_col]=parent[section.title_col]
+                // update the item to be the parent - only if there are more than 1 children
+                if (parent.child_ids.length > 1){
+                    item = parent;
+                } else if (parent["children"].split(",").length == 1){
+                    // preserve the parent title if there is only one child period
+                    item[section.title_col] = parent[section.title_col];
                 }
              }
-            if(!no_show){
+
+            if (!no_show){
+                // skip adding the parent if it is an empty parent wrapper
+                if (this.is_parent_record(item) && item.child_ids.length == 0){
+                    continue;
+                }
+
+                // Determine single number vs. range ("3-5")
+                var numLabel = "";
+                if (item.child_ids && item.child_ids.length > 1){
+                    var endNum = recordCounter + item.child_ids.length - 1;
+                    numLabel = `${recordCounter}-${endNum}. `;
+                    recordCounter = endNum + 1;
+                } else {
+                    numLabel = `${recordCounter}. `;
+                    recordCounter += 1;
+                }
+
                 // show the item in the results
-                 var item_html = '<li class="list-group-item list-group-item-action" onmouseover="filter_manager.show_highlight('+section_id+',\''+item._id+'\');" onmouseout="map_manager.hide_highlight_feature();">'
+                var item_html = '<li class="list-group-item list-group-item-action" onmouseover="filter_manager.show_highlight('+section_id+',\''+item._id+'\');" onmouseout="map_manager.hide_highlight_feature();">';
 
-                 item_html+='<a href="#" class="two-line-ellipsis" onclick="filter_manager.select_item('+section_id+',\''+item._id+'\')">'+item[section.title_col]+'</a>'
-                 item_html+="<div class='item_text_sm'>Date:<b> "+item[section.date_col]+"</b></div>"
+                item_html += '<a href="#" class="two-line-ellipsis" onclick="filter_manager.select_item('+section_id+',\''+item._id+'\')"><span class="fw-bold text-muted">' + numLabel + '</span>' + item[section.title_col] + '</a>';
+                item_html += "<div class='item_text_sm'>Date:<b> " + item[section.date_col] + "</b></div>";
 
-                 item_html+="<div class='item_text_sm'>Creator:<b> "+item[section.creator_col]+"</b></div> <div class=\"results-buttons\">"
+                item_html += "<div class='item_text_sm'>Creator:<b> " + item[section.creator_col] + "</b></div> <div class=\"results-buttons\">";
                  
-                 item_html+=this.get_add_button(section_id,item._id)
+                item_html += this.get_add_button(section_id, item._id);
 
-                 if ($.inArray(item.type,layer_manager.table_types)>-1){
-                        item_html +="<button type='button' class='btn btn-primary right_but' onclick='layer_manager.show_table_data(\""+section_id+"_"+item._id+"\")'><i class='bi bi-table'></i></button>"
-                    }
-                 // if the record has no children
-                 if(item.child_ids.length==0 && item[section.download_col]!=''){
-                    item_html+='<button type="button" class="btn btn-primary" onclick="download_item(\''+item[section.download_col]+'\')">'+LANG.RESULT.DOWNLOAD+'</button>'
-
-                 }
-                 item_html+='<button type="button" class="btn btn-success" onclick="filter_manager.select_item('+section_id+',\''+item._id+'\')">'+LANG.RESULT.DETAILS+'</button>'
-                 item_html+="</div>";
-                 item_html+="</li>";
-
-                // skip adding the parent if it has no children
-                if(item["children"]!="" && item.child_ids.length==0){
-
-                    //console.log(item["children"],item.child_ids.length==0)
-                    item_html=""
+                if ($.inArray(item.type, layer_manager.table_types) > -1){
+                    item_html += "<button type='button' class='btn btn-primary right_but' onclick='layer_manager.show_table_data(\""+section_id+"_"+item._id+"\")'><i class='bi bi-table'></i></button>";
                 }
-                html+=item_html;
 
-             }else{
-               // console.log("No Add ",item.parent_id)
+                // if the record has no children
+                if (item.child_ids.length == 0 && item[section.download_col] != ''){
+                    item_html += '<button type="button" class="btn btn-primary" onclick="download_item(\''+item[section.download_col]+'\')">'+LANG.RESULT.DOWNLOAD+'</button>';
+                }
+                item_html += '<button type="button" class="btn btn-success" onclick="filter_manager.select_item('+section_id+',\''+item._id+'\')">'+LANG.RESULT.DETAILS+'</button>';
+                item_html += "</div>";
+                item_html += "</li>";
 
-             }
+                html += item_html;
+            }
         }
-        html+="</ul>";
+        html += "</ul>";
 
-        $("#results_view").html(html)
+        $("#results_view").html(html);
 
-
-        //
         $('#results_scroll').animate({
-                scrollTop: 0
-            }, 1000);
+            scrollTop: 0
+        }, 1000);
         
         // Calculate the actual number of records by excluding parent wrappers
         $this.update_results_info(
             $this.get_actual_record_count(sorted_data)
         );
-
     }
-
     //
    show_layers(section_id,item_id,_child_id){
          // create a panel allowing the individual layers to be added
@@ -1500,5 +1507,78 @@ list_results(section_id = null) {
         .trim();
 }
 
+update_facet_filters(subset) {
+        var $this = this;
+        // Filter out parent wrapper records just like generate_filters() does
+        var actualRecords = subset.filter(item => !this.is_parent_record(item));
+
+        // Tally occurrences of each facet value across the current filtered subset
+        var subsetCounts = {};
+        for (var col in this.catalog) {
+            subsetCounts[col] = {};
+        }
+
+        for (var i = 0; i < actualRecords.length; i++) {
+            var obj = actualRecords[i];
+            for (var col in this.catalog) {
+                var rawVal = obj[col];
+                if (Array.isArray(rawVal)) {
+                    for (var j = 0; j < rawVal.length; j++) {
+                        var v = (rawVal[j] || "").trim();
+                        subsetCounts[col][v] = (subsetCounts[col][v] || 0) + 1;
+                    }
+                } else {
+                    var v = $.isNumeric(rawVal) ? String(parseInt(rawVal)) : String(rawVal ?? "");
+                    subsetCounts[col][v] = (subsetCounts[col][v] || 0) + 1;
+                }
+            }
+        }
+
+        // Update each facet group in #filters
+        for (var col in this.catalog) {
+            var domId = col.replaceAll(" ", "__");
+            var $group = $("#" + domId);
+            if (!$group.length) continue;
+
+            // Skip numeric range sliders and custom 'Latest' links
+            if ($group.hasClass("slider-range") || domId === "Latest") continue;
+
+            var visibleCount = 0;
+
+            $group.find("label.list-group-item").each(function () {
+                var $label = $(this);
+                var $input = $label.find("input[type='checkbox']");
+                var val = String($input.val());
+                var count = subsetCounts[col][val] || 0;
+
+                // Update the pill badge count
+                $label.find(".badge").text(count);
+
+                // Keep the item visible if it matches the subset OR is currently checked
+                if (count > 0 || $input.is(":checked")) {
+                    $label.removeClass("d-none").addClass("d-flex");
+                    visibleCount++;
+                } else {
+                    $label.removeClass("d-flex").addClass("d-none");
+                }
+            });
+
+            // Hide the entire facet header & divider if zero options remain in this category
+            var $header = $("label.toggle-label[for='" + domId + "']");
+            var $divider = $group.next(".toggle-label-line");
+            if (visibleCount === 0) {
+                $header.hide();
+                $group.hide();
+                $divider.hide();
+            } else {
+                $header.show();
+                $divider.show();
+                // Respect collapsed state when restoring visibility
+                if (!$group.hasClass("content-hidden")) {
+                    $group.show();
+                }
+            }
+        }
+    }
 
 }
