@@ -771,7 +771,7 @@ class Layer_Manager {
     }else{
       if (service_method._method=="ajax"){
             var layer_obj = L.layerGroup();
-            this.load_ajax(url,layer_obj,_resource_id)
+            this.load_ajax(url,layer_obj,"item_"+resource.section_id+"_"+resource._id)
       }else if (service_method._method=="csv"){
            var layer_obj = L.layerGroup();
            this.load_tabular_data(url,layer_obj,_resource_id);
@@ -813,7 +813,7 @@ class Layer_Manager {
         layer_obj.on('click', function (e) {
             console.log(e,resource)
           try{
-           $this.layer_click(e,resource.section_id+"_"+resource._id);
+            $this.layer_click(e, _resource_id);
            }catch(e){
                 console_log(e)
             }
@@ -891,45 +891,64 @@ class Layer_Manager {
          });
 
   }
-  load_ajax(url,layer_obj,_resource_id){
-    var $this = this
+  load_ajax(url, layer_obj, _resource_id) {
+    var $this = this;
 
-    $this.create_style_class(_resource_id)
-    console_log("AJAX",url)
+    $this.create_style_class(_resource_id);
+    console_log("AJAX", url);
     $.ajax({
-            dataType: "json",
-            url: url,
-            success: function(data) {
+      dataType: "json",
+      url: url,
+      success: function (data) {
+        console_log("AJAX", "Loaded");
+        var markers = L.markerClusterGroup();
+        var hasMarkers = false;
+        var unique_id = 0;
 
-                 console_log("AJAX","Loaded")
-                 var markers = L.markerClusterGroup();
-                 var unique_id=0;
-                L["geoJSON"](data,{
+        L.geoJSON(data, {
+          onEachFeature: function (feature, layer) {
+            var geo = $this.create_geo_feature(
+              feature,
+              _resource_id,
+              layer_obj,
+              layer,
+              url,
+              unique_id++
+            );
+            if (!geo) return;
 
-                    onEachFeature: function(feature, layer){
-                         markers.addLayer($this.create_geo_feature(feature,_resource_id,layer_obj, layer,url,unique_id++));
-                    }
-                })
-                layer_obj.addLayer(markers)
-                layer_obj.data = data
-                layer_obj.addTo($this.map);
-                //
-                console_log(layer_obj)
-
-                $this.show_bounds(markers.getBounds())
-
-                $this.layer_load_complete({layer_id:_resource_id})
+            var geomType = feature?.geometry?.type;
+            if (geomType === "Point" || geomType === "MultiPoint") {
+              markers.addLayer(geo);
+              hasMarkers = true;
+            } else {
+              // Add Polygon, MultiPolygon, and Line geometries directly without clustering
+              layer_obj.addLayer(geo);
             }
-        }).error(function(e) {
-             console_log("Error",e)
-//             var prefix="/sr/"
-//             if(url.indexOf(prefix)==-1){
-//                $this.load_ajax(prefix+url,layer_obj,_resource_id)
-//
-//             }else{
-//                // show load error
-//             }
+          }
         });
+
+        if (hasMarkers) {
+          layer_obj.addLayer(markers);
+        }
+
+        layer_obj.data = data;
+        layer_obj.addTo($this.map);
+
+        // Use layer_obj.getBounds() when available, falling back to markers.getBounds()
+        var bounds =
+          typeof layer_obj.getBounds === "function" && layer_obj.getLayers().length > 0
+            ? layer_obj.getBounds()
+            : markers.getBounds();
+        if (bounds && bounds.isValid()) {
+          $this.show_bounds(bounds);
+        }
+
+        $this.layer_load_complete( _resource_id);
+      }
+    }).error(function (e) {
+      console_log("Error", e);
+    });
   }
   create_style_class(_resource_id){
     // custom points
@@ -942,62 +961,82 @@ class Layer_Manager {
     $("<style type='text/css'> ."+resource_marker_class+"{ border: "+layer_options.weight+"px solid "+layer_options.color+"; background-color:"+layer_options.fillColor+";} </style>").appendTo("head");
 
   }
-  create_geo_feature(feature,_resource_id,layer_obj, layer,url,unique_id){
-    var $this = this
+  create_geo_feature(feature, _resource_id, layer_obj, layer, url, unique_id) {
+    var $this = this;
 
-    var style = {}
+    // Normalize: handle both a single-feature FeatureCollection and a standard GeoJSON Feature
+    var targetFeature = feature?.features ? feature.features[0] : feature;
+    if (!targetFeature) return;
 
-    if(layer_obj.layer_options){
-        style= jQuery.extend(true, {}, layer_obj.layer_options);
+    var props = targetFeature.properties || {};
+    var style = {};
+
+    if (layer_obj.layer_options) {
+      style = jQuery.extend(true, {}, layer_obj.layer_options);
     }
-    if(feature?.features[0]?.properties?.color && feature.features[0].properties.color!=""){
-        style.fillColor= feature.features[0].properties.color
-        style.color= feature.features[0].properties.color
-        // style.opacity= 0
+
+    if (props.color && props.color !== "") {
+      style.fillColor = props.color;
+      style.color = props.color;
+      style.fillOpacity = style.fillOpacity ?? 0.4;
+      style.weight = style.weight ?? 1.5;
     }
 
-    var extra=""
-    if(feature?.features[0]?.properties?.has_data){
-        extra='style="border-color: black;"'
+    var extra = "";
+    if (props.has_data) {
+      extra = 'style="border-color: black;"';
     }
-    var geo
-    if(feature?.features[0]){
-        feature.id= feature.features[0].id
-         geo =L.geoJSON(feature, {pane: _resource_id, style: style,
-            pointToLayer: function(feature, latlng) {
-                return L.marker(latlng, {  icon: map_manager.get_marker_icon(extra),keyboard: true});
-            },onEachFeature: function(feature, layer){
-                             
-                layer.on('click', function (e) {
-                    //keep track of who was clicked
-                    console_log(e)
-                    map_manager.click_lat_lng=e.latlng; //track where the user clicked to position the popup
-                    layer_manager.lastFocusedMarker=e.target
-                    var p = e.target.feature.properties
-                    var item = filter_manager.get_item(p.section_id,p.id);
-                    map_manager.popup_show(item);
-                });
-             }
-        })
-         //temp add service options
-         layer_obj.service= {options:{url:url}}
 
-         geo.on('dblclick', function (e) {
-            L.DomEvent.stopPropagation(e);
-            L.DomEvent.preventDefault(e);
-            console.log("geo.on('dblclick'", e)
-            layer_manager.add_layer_toggle(0,e.target.options.pane)
-         });
+    targetFeature.id = targetFeature.id ?? props.id ?? unique_id;
 
-         geo.on('mouseover', function (e) {
-            //  console.log("geo.on('mouseover'", e)
-           filter_manager.show_highlight(0,e.target.options.pane);
+    var geo = L.geoJSON(targetFeature, {
+      pane: _resource_id,
+      style: style,
+      pointToLayer: function (feat, latlng) {
+        return L.marker(latlng, {
+          icon: map_manager.get_marker_icon(extra),
+          keyboard: true
         });
-        geo.on('mouseout', function (e) {
-           map_manager.hide_highlight_feature();
+      },
+      onEachFeature: function (feat, lyr) {
+        lyr.on('click', function (e) {
+          console_log(e);
+          map_manager.click_lat_lng = e.latlng;
+          layer_manager.lastFocusedMarker = e.target;
+          var p = e.target.feature.properties;
+
+          // If it's a catalog item with section_id, open the item card; otherwise open the layer feature popup
+          if (typeof p.section_id !== "undefined") {
+            var item = filter_manager.get_item(p.section_id, p.id);
+            map_manager.popup_show(item);
+          } else {
+            e.layer = e.target; // match the event structure expected by layer_click
+            $this.layer_click(e, _resource_id);
+          }
         });
-     }
-     return geo
+      }
+    });
+
+    // Preserve catalog-specific hover/double-click behavior when section_id is present
+    if (typeof props.section_id !== "undefined") {
+      layer_obj.service = { options: { url: url } };
+
+      geo.on('dblclick', function (e) {
+        L.DomEvent.stopPropagation(e);
+        L.DomEvent.preventDefault(e);
+        layer_manager.add_layer_toggle(0, e.target.options.pane);
+      });
+
+      geo.on('mouseover', function (e) {
+        filter_manager.show_highlight(0, e.target.options.pane);
+      });
+
+      geo.on('mouseout', function (e) {
+        map_manager.hide_highlight_feature();
+      });
+    }
+
+    return geo;
   }
   show_bounds(b){
     map_manager.show_copy_link(b.getWest(),b.getSouth(),b.getEast(),b.getNorth())
@@ -1005,31 +1044,95 @@ class Layer_Manager {
   get_attribution(resource){
     return "<a href='javascript:void(0);' onclick=\"filter_manager.show_details('"+resource["id"]+"')\" >"+resource["dct_title_s"]+"</a>"
   }
-  layer_click(e,_resource_id){
-        // todo store section_id as part of item
-   
-        console_log("layer_click",e,_resource_id)
+  layer_click(e, _resource_id) {
+    var $this = this;
+    if (e.originalEvent) {
+      L.DomEvent.stopPropagation(e.originalEvent);
+    }
 
-        map_manager.layer_clicked=true
-        map_manager.selected_layer_id=_resource_id
+    var cleanId = String(_resource_id).replace(/^item_/, "");
 
-        map_manager.click_lat_lng = e.latlng
-        map_manager.click_x_y=e.containerPoint
+    var clickLatLng = e.originalEvent
+      ? map_manager.map.mouseEventToLatLng(e.originalEvent)
+      : e.latlng;
 
-       map_manager.popup_show();
-      
-        var item_parts=_resource_id.split("_")
-       var item= filter_manager.get_item(item_parts[0],item_parts[1]);
-       
+    map_manager.layer_clicked = true;
+    map_manager.selected_layer_id = cleanId;
+    map_manager.click_lat_lng = clickLatLng;
+    map_manager.click_x_y = e.containerPoint;
 
-       //try{
-             map_manager.selected_feature_id=layer_manager.get_object_id(e.layer.feature);
-             map_manager.show_popup_details([e.layer.feature])
-    //    }catch(error){
-    //        // could be an artificial click
-    //         console_log(e)
-    //    }
-         //map_manager.layer_clicked=false
+    map_manager.popup_show();
+
+    var layerObj = this.get_layer_obj(cleanId);
+    var clickedFeature = e.layer?.feature;
+    var clickedId = clickedFeature ? $this.get_object_id(clickedFeature) : null;
+    var clickedFeatures = clickedFeature ? [clickedFeature] : [];
+
+    // 1. Extract flat GeoJSON Feature objects
+    var allFeatures = [];
+    if (layerObj?.layer_obj?.data?.features) {
+      allFeatures = layerObj.layer_obj.data.features;
+    } else if (typeof layerObj?.layer_obj?.toGeoJSON === "function") {
+      var gj = layerObj.layer_obj.toGeoJSON();
+      var rawItems = gj.type === "FeatureCollection" ? gj.features : [gj];
+      rawItems.forEach(function (item) {
+        if (item?.type === "FeatureCollection" && Array.isArray(item.features)) {
+          allFeatures.push(...item.features);
+        } else if (item?.type === "Feature") {
+          allFeatures.push(item);
+        }
+      });
+    }
+
+    // 2. Test point-in-polygon using exact clickLatLng
+    if (allFeatures.length > 0 && typeof turf !== "undefined" && clickLatLng) {
+      var pt = turf.point([clickLatLng.lng, clickLatLng.lat]);
+      var pointInPoly = turf.booleanPointInPolygon || turf.inside;
+
+      var matches = allFeatures.filter(function (f) {
+        try {
+          var geom = f?.geometry;
+          if (!geom) return false;
+
+          if (geom.type === "Polygon") {
+            return pointInPoly(pt, f);
+          } else if (geom.type === "MultiPolygon") {
+            if (turf.booleanPointInPolygon) {
+              return turf.booleanPointInPolygon(pt, f);
+            }
+            return geom.coordinates.some(function (polyCoords) {
+              return turf.inside(pt, turf.polygon(polyCoords));
+            });
+          }
+          return false;
+        } catch (err) {
+          console_log("Turf polygon check error on feature:", f?.properties?.Name, err);
+          return false;
+        }
+      });
+
+      if (matches.length > 0) {
+        clickedFeatures = matches;
+      }
+    }
+
+    // 3. Guarantee the directly clicked small polygon is NEVER dropped and stays Result #1
+    if (clickedFeature && clickedId !== null) {
+      var alreadyIncluded = clickedFeatures.some(function (f) {
+        return $this.get_object_id(f) === clickedId;
+      });
+      if (!alreadyIncluded) {
+        clickedFeatures.unshift(clickedFeature);
+      } else {
+        clickedFeatures.sort(function (a, b) {
+          return ($this.get_object_id(a) === clickedId ? -1 : $this.get_object_id(b) === clickedId ? 1 : 0);
+        });
+      }
+    }
+
+    console_log("Overlapping matches found:", clickedFeatures.length, clickedFeatures);
+    map_manager.selected_feature_id = clickedId;
+    map_manager.show_popup_details(clickedFeatures);
   }
     get_object_id(_feature){
         // as the objectid might not be consistent between layers, we'll to no consistently determine what it is

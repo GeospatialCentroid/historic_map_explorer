@@ -458,8 +458,8 @@ a.disabled {
     margin-bottom: 10px;
 }
 .item_thumb {
-    display: inline-block;
-    margin: 5px;
+    display: block;
+    margin: 5px auto; /* 5px top/bottom, auto left/right */
     width: 150px;
     max-height: 150px;
     height: auto;

@@ -159,8 +159,15 @@ class Map_Manager {
   add_hitbox_layer(resource_obj) {
     const $this = this;
     console_log(resource_obj.geojson)
+    const paneName = `item_${resource_obj.section_id}_${resource_obj.id}`;
+
+    // Ensure the pane exists before mounting the hitbox
+    if (!this.map.getPane(paneName)) {
+        this.map.createPane(paneName);
+    }
 
     const hitbox = L.geoJSON(extractGeoJSON(resource_obj.geojson), {
+        pane: paneName,
         style: {
             opacity: 0,
             fillOpacity: 0,

@@ -1402,3 +1402,24 @@ Digital merge work was completed by John Garing in September 2021",,,,,,,,,,,,,,
     }
   ]
 }",40.57432349,-105.0784462,1.82,
+,,,y,,,GeoJSON,images/territories.jpg,,,,data/territories.geojson,,,historic,,County,Native Land Territories,,Native Land Digital,,,,,,,,,,,,,,,,,,,,,,2015,,,,,"Displays ancestral and contemporary Indigenous territories worldwide. Boundaries are non-definitive, overlapping polygons compiled through ongoing community contributions and historical research to represent Indigenous presence beyond colonial borders. Last retrieved on November 30, 2026.",,,,,,,,,,,,,,,,,,,Native Land Digital,Educational and research purposes that align with the principles of Indigenous Data Sovereignty.,,,,,,,,,,,,,,,,,,,,,,,,11/30/26,,,,,,,ndl-1,"{
+  ""type"": ""FeatureCollection"",
+  ""features"": [
+    {
+      ""type"": ""Feature"",
+      ""properties"": {},
+      ""geometry"": {
+        ""type"": ""Polygon"",
+        ""coordinates"": [
+          [
+            [-180, -90],
+            [180, -90],
+            [180, 90],
+            [-180, 90],
+            [-180, -90]
+          ]
+        ]
+      }
+    }
+  ]
+}",,,,
