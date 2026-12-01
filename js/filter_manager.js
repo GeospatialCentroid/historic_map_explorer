@@ -303,42 +303,43 @@ class Filter_Manager {
 //      this.update_results_info(this.subset_data.length)
     }
 
-      add_filter(_id,value, labels=null){
-        console_log("add_filter with a chip",_id,value)
-        if (_id ==false){
-            _id = LANG.SEARCH.CHIP_SUBMIT_BUT_LABEL
+      add_filter(_id, value, labels=null){
+        console_log("add_filter with a chip", _id, value);
+        if (_id == false){
+            _id = LANG.SEARCH.CHIP_SUBMIT_BUT_LABEL;
             // add text to the search field
-            $("#search").val(value)
+            $("#search").val(value);
         }
        
-        // remove the __ to get the true id
+        // remove the __ to get the clean display/filter key
         var id = _id.replaceAll("__", " ");
         // set the filters value
-        this.filters[id]=value
-        console_log("And the filters are...",this.filters)
-        //create text for filter chip
-        var text_val=""
-        //for number range use dash - separator
+        this.filters[id] = value;
+        console_log("And the filters are...", this.filters);
+
+        // create text for filter chip
+        var text_val = "";
         if (value != null) {
-            if ($.isNumeric(value[0]) && value.length <= 2 && _id != LANG.SEARCH.CHIP_SUBMIT_BUT_LABEL ) {
+            if ($.isNumeric(value[0]) && value.length <= 2 && _id != LANG.SEARCH.CHIP_SUBMIT_BUT_LABEL) {
                 text_val = value[0] + " - " + value[1];
             } else {
-                // use labels for display if provided
-                if(labels){
+                if (labels) {
                     text_val = labels.join(", ");
                 } else {
                     text_val = value.join(", ");
                 }
             }
-             if (_id =="_dates"){
-                _id = LANG.SEARCH.CHIP_DATE_LABEL
+            if (id == "_dates") {
+                id = LANG.SEARCH.CHIP_DATE_LABEL;
             }
         }
-        this.show_filter_selection(_id.replaceAll(" ", "__"), _id + ": " + text_val);
-        if (value == null) {
-            this.remove_filter(_id)
-        }
 
+        // First arg: DOM-safe ID with "__" | Second arg: human-readable label with spaces
+        this.show_filter_selection(id.replaceAll(" ", "__"), id + ": " + text_val);
+
+        if (value == null) {
+            this.remove_filter(id.replaceAll(" ", "__"));
+        }
     }
      show_filter_selection(_id,text){
         // create chips with the selected property and values
@@ -1328,7 +1329,7 @@ list_results(section_id = null) {
             }
             html+='<button type="button" class="btn btn-success" onclick="filter_manager.select_item('+section_id+',\''+item.child_ids[i]+'\',true);" >Details</button>'
             html+="</div>";
-            html+='<div class="item_thumb_container"><img class="item_thumb" src="'+thumb_url+'" alt="'+item[section.description_col]+'"></div>'
+            html+='<div class="item_thumb_container"><img class="item_thumb" src="'+thumb_url+'" alt="'+strip_html(item[section.description_col])+'"></div>'
             if (child.type=="AllMaps" || (child.type=="image" &&  child.geojson!="")){
 
                 var title = this.get_safe_text(child[section.title_col]);
@@ -1452,7 +1453,7 @@ list_results(section_id = null) {
           }
         html+='<button type="button" class="btn btn-primary"  data-record-id="\''+record_id+'\'" title="Copy Permalink" onclick="copy_record_permalink(\''+record_id+'\')"><i class="bi bi-link"></i></button>'
         html+="</div>"
-        html+='<div class="item_thumb_container"><img class="item_thumb" src="'+thumb_url+'" alt="'+item[section.description_col]+'"></div>';
+        html+='<div class="item_thumb_container"><img class="item_thumb" src="'+thumb_url+'" alt="'+strip_html(item[section.description_col])+'"></div>';
 
         if(item?.child_ids && item.child_ids.length==0 && item.type=="AllMaps"){
             html+='<a href="javascript:void(0);" onclick="image_manager.show_image(\''+iiif_url+'\',\''+title+'\',\''+item["Reference URL"]+'\',\''+item_id+'\',\''+item["georeference"]+'\');">'+LANG.DETAILS.IMAGE_VIEW+'</a>'+"<br/>";

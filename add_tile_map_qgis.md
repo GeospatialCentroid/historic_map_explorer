@@ -33,4 +33,6 @@ Add a Georeferenced Map to QGIS Using **“Add XYZ Layer…”**
         
     *   Click **Add**
         
-8.  If you’re unsure where the map is located, refer to the map's position within the Historic Map Explorer and manually navigate to that area in QGIS.
+8.  **Navigate to the Map Location**
+    *   If you’re unsure where the map is located, refer to the map's position within the Historic Map Explorer and manually navigate to that area in QGIS.
+    *  _The map will not automatically zoom to the correct location_.

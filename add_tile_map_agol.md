@@ -56,9 +56,9 @@ Step 6: Navigate to the Map Location
 
 After the layer loads:
 
-*   The map may not automatically zoom to the correct location.
+*   The map will not automatically zoom to the correct location.
     
-*   If needed, manually pan and zoom to the geographic area of the map.
+*   Manually pan and zoom to the geographic area of the map.
     
 
 If you’re unsure where the map is located, refer to the map's position within the Historic Map Explorer and manually navigate to that area in ArcGIS Online.

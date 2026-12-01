@@ -586,3 +586,10 @@ async function download_item(URl, prefix = "") {
     return originalFetch(resource, init);
   };
 })();
+
+
+function strip_html(html) {
+  if (html === null || html === undefined) return "";
+  const doc = new DOMParser().parseFromString(String(html), "text/html");
+  return (doc.body.textContent || "").replace(/\s+/g, " ").trim();
+}
