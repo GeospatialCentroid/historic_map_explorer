@@ -921,6 +921,20 @@ body.split-view #data_table_wrapper {
     right: 0;
     z-index: 10;
 }
+/* Annotation pencil button — sits immediately left of .right_but */
+.annotation_but {
+    position: absolute;
+    top: 0;
+    right: 34px;   /* wide enough to clear the table button */
+    z-index: 10;
+    padding: 2px 5px;
+    line-height: 1;
+}
+.annotation_but.active {
+    background-color: #e6550d;
+    border-color: #e6550d;
+    color: #fff;
+}
 
 
 .data_table_spinner_wrapper{

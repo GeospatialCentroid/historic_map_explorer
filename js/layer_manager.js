@@ -143,7 +143,7 @@ class Layer_Manager {
         layer._hasZoomed = false; // Reset the zoom flag when removed
     }
 
-    console_log("remove_feature_layer",layer_id,layer)
+    console.log("remove_feature_layer",layer_id,layer)
     this.map.removeLayer(layer.layer_obj);
 
     $("."+_layer_id+"_toggle").removeClass("active")
@@ -176,6 +176,11 @@ class Layer_Manager {
     }
 
     this.toggle_split_control();
+
+    // Hide annotation layer if one was drawn for this item.
+    if (window.map_annotation) {
+        window.map_annotation.hideAnnotation(layer.resource_obj["section_id"], layer.resource_obj["id"]);
+    }
 
     // update the parent button
     var id_parts = layer.id.split("_");
@@ -297,6 +302,7 @@ class Layer_Manager {
   }
   get_layer_html(section_id,item_id,_class,_extra,elm_suffix){
         var item = filter_manager.get_item(section_id,item_id);
+   
          // reference using the parent and child id joined by an "_"
         var id = "item_"+section_id+"_"+item_id
         var elm_id=id+elm_suffix
@@ -333,6 +339,11 @@ class Layer_Manager {
 
        if ($.inArray(item.type,this.table_types)>-1){
            html +="<button type='button' class='btn btn-primary right_but' onclick='layer_manager.show_table_data(\""+section_id+"_"+item_id+"\")'><i class='bi bi-table'></i></button>"
+       }
+       // Annotation toggle button — shown for any item that has a IIIF URL.
+       // Becomes active once showAnnotation() is called; hidden until layer loads.
+       if (item["IIIF"]) {
+           html += `<button type="button" id="${id}_annotation_but" class="btn btn-outline-secondary annotation_but" style="display:none;" title="Toggle annotation" onclick="window.map_annotation && window.map_annotation.toggleAnnotation('${item["IIIF"]}','${item["url"]}','${section_id}','${item_id}')"><i class="bi bi-pencil-square"></i></button>`;
        }
 
 //
@@ -1167,6 +1178,17 @@ class Layer_Manager {
 
     // update the map tab
     this.update_layer_count();
+
+    // Show the annotation for this layer and reveal the pencil toggle button.
+    console.log(layer)
+    //console.log("------------", map_annotation)
+    if (layer.resource_obj["IIIF"] && window.map_annotation) {
+        const annotationUrl = layer.resource_obj["url"] || null;
+
+        window.map_annotation.showAnnotation(layer.resource_obj["IIIF"], annotationUrl, layer.resource_obj["section_id"], layer.resource_obj["id"]).then(() => {
+            $(`#${but_id}_annotation_but`).show();
+        });
+    }
   }
 
 

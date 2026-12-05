@@ -136,6 +136,8 @@ function initialize_interface() {
 
     map_manager.init()
 
+
+
     if (usp.get('a')!=null) {
         // dynamically set auto zoom
         $('#toggle_auto_zoom_checkbox').prop('checked', true);

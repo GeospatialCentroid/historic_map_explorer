@@ -9,5 +9,10 @@ const APP_CONFIG = {
             description: 0.5,
             creator: 0.75
         }
-    }
+    },
+
+    // URL of the annotation CSV.
+    // Columns required: 'id' (matches the IIIF image identifier) and
+    // 'annotation' (Allmaps Georeference Annotation JSON string).
+    annotation_csv_url: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR-cWFvv-JYNl0T6fxwS5-fKbpFM9qVYTqcRD7r2VvwqzG1kyvx_dnS2NuWe7NcKzPb_eEbYU36aC8X/pub?gid=0&single=true&output=csv'
 };
