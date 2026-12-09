@@ -267,9 +267,13 @@ class Image_Manager {
 
         const finalizeAttribution = function() {
             $this.image_map.attributionControl._attributions = {};
+
+            const annotateUrl = "https://geospatialcentroid.github.io/map_annotation/?url=" + img;
+
             $this.image_map.attributionControl.addAttribution(
                 "<a href=\"" + info_page + "\" target=\"_new\">" + attribution + "</a> | " +
-                "<a class=\"georeference_link\" href=\"javascript:void(0);\" data-img=\"" + georeference_link + "\" data-id=\"" + layer_id + "\">" + LANG.IMAGE.GEOREFERENCE + "</a>"
+                "<a class=\"georeference_link\" href=\"javascript:void(0);\" data-img=\"" + georeference_link + "\" data-id=\"" + layer_id + "\">" + LANG.IMAGE.GEOREFERENCE + "</a> | " +
+                "<a href=\"" + annotateUrl + "\" target=\"_blank\" rel=\"noopener\">Annotate Image</a>"
             );
         };
 
@@ -303,15 +307,25 @@ class Image_Manager {
 
             finalizeAttribution();
 
+            // Show the existing spinner whenever new tiles start loading (initial load, pan, or zoom)
+            iiifLayer.on('loading', function() {
+                $(".leaflet-spinner").stop(true, true).fadeIn(150);
+            });
+
+            // Hide the spinner once all visible tiles finish loading
+            iiifLayer.on('load', function() {
+                $(".leaflet-spinner").stop(true, true).fadeOut(200);
+            });
+
+            // Initial load only: fit bounds and enable annotations if available
             iiifLayer.once('load', async function() {
                 if (this.options.maxBounds) {
                     $this.image_map.fitBounds(this.options.maxBounds);
                 }
-                $(".leaflet-spinner").hide();
 
-                // Reveal the toggle button if annotations exist for this IIIF resource
                 if (window.map_annotation && await window.map_annotation.hasAnnotations(img)) {
                     $(".image_annotation_control").show();
+                    await $this.toggle_annotations(true);
                 }
             });
         }

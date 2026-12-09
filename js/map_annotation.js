@@ -378,6 +378,14 @@ class MapAnnotation {
      * @returns {Promise<void>}
      */
     async toggleAnnotation(iiifUrl, annotationUrlOrSectionId, section_id, item_id) {
+        await this._ready;
+
+        if (!this._getPolygons(iiifUrl).length) {
+            const editorUrl = `https://geospatialcentroid.github.io/map_annotation/?url=${encodeURIComponent(iiifUrl)}`;
+            window.open(editorUrl, '_blank', 'noopener');
+            return;
+        }
+
         let annotationUrl = annotationUrlOrSectionId;
         if (item_id === undefined) {
             item_id       = section_id;
