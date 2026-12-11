@@ -1,0 +1,44 @@
+{
+  "@context": "https://iiif.io/api/image/2/context.json",
+  "@id": "https://cdm17204.contentdm.oclc.org/digital/iiif/hm/1128",
+  "height": 3421,
+  "width": 4334,
+  "profile": [
+    "https://iiif.io/api/image/2/level1.json"
+  ],
+  "protocol": "https://iiif.io/api/image",
+  "tiles": [
+    {
+      "scaleFactors": [
+        1,
+        2,
+        4,
+        8,
+        16
+      ],
+      "width": 1024
+    }
+  ],
+  "sizes": [
+    {
+      "width": 4334,
+      "height": 3421
+    },
+    {
+      "width": 2167,
+      "height": 1711
+    },
+    {
+      "width": 1084,
+      "height": 855
+    },
+    {
+      "width": 542,
+      "height": 428
+    },
+    {
+      "width": 271,
+      "height": 214
+    }
+  ]
+}
