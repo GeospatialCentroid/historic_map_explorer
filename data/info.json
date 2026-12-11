@@ -1,12 +1,12 @@
 {
-  "@context": "https://iiif.io/api/image/2/context.json",
+  "@context": "http://iiif.io/api/image/2/context.json",
   "@id": "https://cdm17204.contentdm.oclc.org/digital/iiif/hm/1128",
   "height": 3421,
   "width": 4334,
   "profile": [
-    "https://iiif.io/api/image/2/level1.json"
+    "http://iiif.io/api/image/2/level1.json"
   ],
-  "protocol": "https://iiif.io/api/image",
+  "protocol": "http://iiif.io/api/image",
   "tiles": [
     {
       "scaleFactors": [
