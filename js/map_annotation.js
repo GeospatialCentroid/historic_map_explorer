@@ -242,7 +242,7 @@ class MapAnnotation {
      */
     _extractResourcePolygons(iiifUrl, fallbackWidth, fallbackHeight) {
         return this._getPolygons(iiifUrl)
-            .filter(poly => Array.isArray(poly.pixels) && poly.pixels.length >= 2)
+            .filter(poly => Array.isArray(poly.pixels) && poly.pixels.length >= 3)
             .map(poly => ({
                 poly,
                 pixelRing: poly.pixels.map(pt =>
@@ -258,7 +258,28 @@ class MapAnnotation {
     }
 
     /**
-     * Builds a georeferenced GeoJSON FeatureCollection for iiifUrl using transformer.
+     * Builds an SVG string in full-resolution image pixel space from extracted polygons.
+     * Uses `<polygon>` elements with explicit coordinates as required by Allmaps.
+     *
+     * @param {Array<{poly: object, pixelRing: Array<[number, number]>}>} items
+     * @param {number} imageWidth
+     * @param {number} imageHeight
+     * @returns {string}
+     */
+    _buildSvgString(items, imageWidth, imageHeight) {
+        const polygonsXml = items
+            .map(({ pixelRing }) => {
+                const pointsAttr = pixelRing.map(([x, y]) => `${x},${y}`).join(' ');
+                return `<polygon points="${pointsAttr}" />`;
+            })
+            .join('\n');
+
+        return `<svg viewBox="0 0 ${imageWidth} ${imageHeight}" xmlns="http://www.w3.org/2000/svg">\n${polygonsXml}\n</svg>`;
+    }
+
+    /**
+     * Builds a georeferenced GeoJSON FeatureCollection for iiifUrl by converting
+     * pixel polygons to SVG and transforming them via Allmaps.
      *
      * @param {string} iiifUrl
      * @param {GcpTransformer} transformer
@@ -267,37 +288,37 @@ class MapAnnotation {
      * @returns {object|null}
      */
     _buildGeoJson(iiifUrl, transformer, imageWidth, imageHeight) {
-        const items    = this._extractResourcePolygons(iiifUrl, imageWidth, imageHeight);
-        const features = [];
+        const items = this._extractResourcePolygons(iiifUrl, imageWidth, imageHeight);
+        if (!items.length) return null;
 
-        for (const { poly, pixelRing } of items) {
-            try {
-                const ring = pixelRing.map(pt => transformer.transformToGeo(pt));
-                const [firstLng, firstLat] = ring[0];
-                const [lastLng, lastLat]   = ring[ring.length - 1];
-                if (firstLng !== lastLng || firstLat !== lastLat) {
-                    ring.push([firstLng, firstLat]);
-                }
+        try {
+            const svgString = this._buildSvgString(items, imageWidth, imageHeight);
+            const geojson   = GcpTransformer.transformSvgStringToGeojsonFeatureCollection(
+                transformer,
+                svgString
+            );
 
-                features.push({
-                    type: 'Feature',
-                    geometry: { type: 'Polygon', coordinates: [ring] },
-                    properties: {
-                        type:          'annotation',
-                        transcription: poly.transcription || '',
-                        description:   poly.description  || '',
-                        category:      poly.category     || '',
-                        tags:          poly.tags         || '',
-                        ref_url:       poly.ref_url      || '',
-                        annotation_id: poly.id           || ''
-                    }
-                });
-            } catch (err) {
-                console.warn(`map_annotation: failed to transform polygon "${poly.id}":`, err);
-            }
+            // Re-attach CSV metadata properties to each transformed GeoJSON feature
+            geojson.features.forEach((feature, idx) => {
+                const poly = items[idx]?.poly;
+                if (!poly) return;
+
+                feature.properties = {
+                    type:          'annotation',
+                    transcription: poly.transcription || '',
+                    description:   poly.description  || '',
+                    category:      poly.category     || '',
+                    tags:          poly.tags         || '',
+                    ref_url:       poly.ref_url      || '',
+                    annotation_id: poly.id           || ''
+                };
+            });
+
+            return geojson.features.length ? geojson : null;
+        } catch (err) {
+            console.warn(`map_annotation: failed to transform SVG annotations for "${iiifUrl}":`, err);
+            return null;
         }
-
-        return features.length ? { type: 'FeatureCollection', features } : null;
     }
 
     // ------------------------------------------------------------------ //
@@ -347,7 +368,7 @@ class MapAnnotation {
         leafletLayer.addTo(map_manager.map);
         leafletLayer.bringToFront();
         this._annotationLayers.set(layerKey, leafletLayer);
-        $(`#item_${layerKey}_annotation_but`).addClass('active');
+        $(`.item_${layerKey}_annotation_but`).addClass('active');
     }
 
     /**
@@ -363,7 +384,7 @@ class MapAnnotation {
 
         map_manager.map.removeLayer(leafletLayer);
         this._annotationLayers.delete(layerKey);
-        $(`#item_${layerKey}_annotation_but`).removeClass('active');
+        $(`.item_${layerKey}_annotation_but`).removeClass('active');
     }
 
     /**

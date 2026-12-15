@@ -286,7 +286,8 @@ class Layer_Manager {
     // make the add button toggle between 'remove'
     var text = LANG.RESULT.ADD;
     var add_class = "btn-primary";
-    if (layer_manager.is_on_map(section_id + "_" + item_id)) {
+    const existingLayer = layer_manager.get_layer_obj(section_id + "_" + item_id);
+    if (existingLayer) {
       add_class = "btn-danger";
       text = LANG.RESULT.REMOVE;
     }
@@ -315,13 +316,21 @@ class Layer_Manager {
     }
 
     // Annotation toggle button — shown for any item that has a IIIF URL.
-    // Becomes active once showAnnotation() is called; hidden until layer loads.
+    // Synced across Map tab and popup via class selector.
     if (item["IIIF"]) {
-      html += `<button type="button" id="${id}_annotation_but" class="btn btn-outline-secondary annotation_but" style="display:none;" title="Toggle annotation" onclick="window.map_annotation && window.map_annotation.toggleAnnotation('${item["IIIF"]}','${item["url"]}','${section_id}','${item_id}')"><i class="bi bi-pencil-square"></i></button>`;
+      const isLayerReady = existingLayer && !existingLayer._isLoading;
+      const isAnnotActive = window.map_annotation?._annotationLayers?.has(`${section_id}_${item_id}`);
+
+      const annotDisplay = isLayerReady ? "" : "display:none;";
+      const annotActiveClass = isAnnotActive ? " active" : "";
+
+      html += `<button type="button" class="btn btn-outline-secondary annotation_but ${id}_annotation_but${annotActiveClass}" style="${annotDisplay}" title="Toggle annotation" onclick="window.map_annotation && window.map_annotation.toggleAnnotation('${item["IIIF"]}','${item["url"]}','${section_id}','${item_id}')"><i class="bi bi-pencil-square"></i></button>`;
     }
 
-    // Tile-loading spinner — visible until initial load completes, then fades in/out on pan/zoom
-    html += `<span id="${id}_spinner" class="spinner-border spinner-border-sm text-secondary" style="position: absolute; top: 6px; right: 6px; z-index: 10; pointer-events: none;" role="status" aria-hidden="true"></span>`;
+    // Tile-loading spinner — uses a class so both Map tab and Popup spinners update together
+    const spinnerDisplay = (existingLayer && !existingLayer._isLoading) ? "display: none;" : "";
+    html += `<span class="${id}_spinner spinner-border spinner-border-sm text-secondary" style="position: absolute; top: 6px; right: 6px; z-index: 10; pointer-events: none; ${spinnerDisplay}" role="status" aria-hidden="true"></span>`;
+
     html += ' <div class="stacked-div-map">';
     html += this.get_slider_html(id); // to control opacity
     html += "<br/>" + this.get_slider_html(id + '_color_remove', LANG.MAP.REMOVE_COLOR); // to control color removal
@@ -691,7 +700,7 @@ class Layer_Manager {
           layer.dominant_color = dominant;
         });
 
-      const allmapsSpinner = `#item_${section_id}_${item_id}_spinner`;
+      const allmapsSpinner = `.item_${section_id}_${item_id}_spinner`;
       let allmapsSpinnerTimer = null;
 
       // Precompute L.LatLngBounds from resource.geojson if available, falling back to layer_obj.getBounds()
@@ -712,6 +721,7 @@ class Layer_Manager {
 
       const hideAllmapsSpinner = () => {
         clearTimeout(allmapsSpinnerTimer);
+        if (layer) layer._isLoading = false;
         $(allmapsSpinner).stop(true, true).fadeOut(200);
       };
 
@@ -725,6 +735,7 @@ class Layer_Manager {
           }
         }
 
+        if (layer) layer._isLoading = true;
         $(allmapsSpinner).stop(true, true).fadeIn(150);
 
         // Fallback: if all tiles in view are already cached in WebGL, allmapstilesloaded won't re-fire
@@ -823,7 +834,8 @@ class Layer_Manager {
       "id": section_id + "_" + item_id,
       "url": url,
       "layer_obj": layer_obj,
-      "resource_obj": Object.assign({}, resource)
+      "resource_obj": Object.assign({}, resource),
+      "_isLoading": true
     };
 
     // exclude the points layer
@@ -848,15 +860,17 @@ class Layer_Manager {
       filter_manager.update_parent_but(resource.parent);
     }
 
-    const spinnerSelector = `#item_${section_id}_${item_id}_spinner`;
+    const spinnerSelector = `.item_${section_id}_${item_id}_spinner`;
 
     if (typeof layer_obj.on === "function") {
       layer_obj.on('loading', function () {
+        layer._isLoading = true;
         $(spinnerSelector).stop(true, true).fadeIn(150);
       });
 
       layer_obj.on('load', function (e) {
         const but_id = `item_${e.target.id}`;
+        layer._isLoading = false;
         $(spinnerSelector).stop(true, true).fadeOut(200);
         $this.layer_load_complete(but_id);
       });
@@ -1164,9 +1178,10 @@ class Layer_Manager {
     this.update_layer_count();
 
     // Hide the pending spinner once layer data finishes loading (keep in DOM for pan/zoom)
-    $(`#${but_id}_spinner`).stop(true, true).fadeOut(200);
+    if (layer) layer._isLoading = false;
+    $(`.${but_id}_spinner`).stop(true, true).fadeOut(200);
 
-    // Show the annotation for this layer and reveal the pencil toggle button.
+    // Show the annotation for this layer and reveal all matching pencil toggle buttons (Map tab + popup).
     if (layer && layer.resource_obj["IIIF"] && window.map_annotation) {
       const annotationUrl = layer.resource_obj["url"] || null;
 
@@ -1176,7 +1191,7 @@ class Layer_Manager {
         layer.resource_obj["section_id"],
         layer.resource_obj["id"]
       ).then(() => {
-        $(`#${but_id}_annotation_but`).show();
+        $(`.${but_id}_annotation_but`).show();
       });
     }
   }

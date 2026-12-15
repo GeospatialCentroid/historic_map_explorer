@@ -936,6 +936,14 @@ body.split-view #data_table_wrapper {
     color: #fff;
 }
 
+.leaflet-popup-content .annotation_but {
+  padding:2px;  
+  margin-right:-14px;
+}
+.leaflet-popup-content .spinner-border {
+  top: -1px !important;
+  right: -2px !important;
+}
 
 .data_table_spinner_wrapper{
     float:left;
